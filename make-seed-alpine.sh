@@ -43,7 +43,7 @@ cp /etc/resolv.conf "$ROOT/etc/resolv.conf"
 bwrap --bind "$ROOT" / --dev /dev --proc /proc --tmpfs /tmp \
   /sbin/apk add --no-cache --quiet \
   build-base bash coreutils findutils diffutils grep sed gawk which file patch \
-  bison flex texinfo help2man m4 python3 perl bc \
+  bison flex texinfo help2man m4 python3 perl bc pkgconf \
   tar gzip bzip2 xz zstd unzip rsync curl \
   ncurses-dev libtool autoconf automake gettext-dev linux-headers
 : > "$ROOT/etc/resolv.conf"
