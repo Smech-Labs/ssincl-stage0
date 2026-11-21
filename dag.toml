@@ -24,7 +24,11 @@ arch = "x86_64"
 vendor = "ssincl"
 arch_level = "x86-64-v2"
 pkgversion = "SSINCL stage0"
-static_toolchain = true
+# Not static: a fully static ld cannot dlopen GCC's LTO plugin
+# ("liblto_plugin.so: Dynamic loading not supported"), and LTO matters for
+# Clear-style performance. The cross tools link dynamically against the
+# seed's musl; ct-ng still links GMP/MPFR/MPC/libstdc++ into them statically.
+static_toolchain = false
 
 [[source]]
 name = "zlib"
