@@ -1,0 +1,108 @@
+# SSINCL stage0 DAG (plan v0.3 §7.4), run by boot0.
+#
+# The cross toolchain (plan nodes 1-9: UAPI headers, binutils, gmp/mpfr/
+# mpc/isl, GCC pass 1/2, glibc) is built by crosstool-NG, driven through the
+# `ctng` crate, on the pinned Alpine seed. Every tarball ct-ng uses is
+# checked against the sha512 sums in its GPG-signed release, then pinned in
+# stage0.lock. Builds run in bubblewrap with no network and no host /usr.
+#
+# Two channels (§7.1): `native` = tools that run on the build machine
+# (static, under /opt/ssincl-cross); `target` = everything that ships
+# (x86_64-ssincl-linux-gnu, usr-merged layout). Rule 5 measures `target`.
+
+triple = "x86_64-ssincl-linux-gnu"
+host = "x86_64-alpine-linux-musl"
+cross_prefix = "/opt/ssincl-cross"
+sysroot = "/sysroot"
+jobs = 8
+target_cflags = "-O2 -pipe -march=x86-64-v2 -mtune=generic -ffile-prefix-map=/build=/usr/src/debug"
+# psABI interpreter path; resolves through the lib64 -> usr/lib64 link.
+interp_allow = ["/lib64/ld-linux-x86-64.so.2"]
+
+[ctng]
+arch = "x86_64"
+vendor = "ssincl"
+arch_level = "x86-64-v2"
+pkgversion = "SSINCL stage0"
+static_toolchain = true
+
+[[source]]
+name = "zlib"
+url = "https://zlib.net/zlib-1.4.tar.xz"
+
+# --- usr-merged root layout -------------------------------------------------
+[[node]]
+name = "filesystem"
+version = "1"
+script = '''
+cd /out
+mkdir -p usr/bin usr/lib usr/lib64 usr/include usr/share/defaults/etc
+ln -s usr/bin bin
+ln -s usr/bin sbin
+ln -s usr/lib lib
+ln -s usr/lib64 lib64
+ln -s bin usr/sbin
+'''
+[[node.package]]
+name = "filesystem"
+channel = "target"
+include = ["bin", "sbin", "lib", "lib64", "usr"]
+license = "MIT"
+description = "SSINCL usr-merged root layout"
+
+# --- cross toolchain via crosstool-NG ----------------------------------------
+[[node]]
+name = "toolchain"
+version = "16.2.0"
+ctng = true
+[[node.package]]
+name = "linux-api-headers"
+version = "7.1"
+channel = "target"
+include = ["usr/include/asm", "usr/include/asm-generic", "usr/include/drm", "usr/include/linux", "usr/include/misc",
+           "usr/include/mtd", "usr/include/rdma", "usr/include/scsi", "usr/include/sound", "usr/include/video", "usr/include/xen"]
+license = "GPL-2.0-only WITH Linux-syscall-note"
+description = "Linux kernel UAPI headers"
+[[node.package]]
+name = "gcc-libs"
+channel = "target"
+include = ["usr/lib64/libgcc_s*", "usr/lib64/libstdc++*", "usr/lib64/libsupc++*", "usr/lib64/libatomic*", "usr/lib64/libgomp*",
+           "usr/lib64/libitm*", "usr/lib64/libquadmath*", "usr/lib64/libssp*", "usr/lib64/libasan*", "usr/lib64/liblsan*",
+           "usr/lib64/libtsan*", "usr/lib64/libubsan*", "usr/lib64/libhwasan*", "usr/lib64/libsanitizer*", "usr/share/gcc-*"]
+license = "GPL-3.0-or-later WITH GCC-exception-3.1"
+description = "GCC target runtime libraries"
+[[node.package]]
+name = "glibc"
+version = "2.44"
+channel = "target"
+include = ["usr"]
+license = "LGPL-2.1-or-later AND GPL-2.0-or-later"
+description = "GNU C library"
+[[node.package]]
+name = "ssincl-cross"
+channel = "native"
+include = ["opt/ssincl-cross"]
+license = "GPL-3.0-or-later AND GPL-2.0-or-later AND LGPL-3.0-or-later"
+description = "Static x86_64-ssincl-linux-gnu cross toolchain (binutils, GCC)"
+
+# --- first userland package, cross-compiled ---------------------------------
+[[node]]
+name = "zlib"
+version = "1.4"
+sources = ["zlib"]
+deps = ["filesystem", "toolchain"]
+script = '''
+tar -xf "$SRC/zlib-$VERSION.tar.xz"
+cd "zlib-$VERSION"
+CHOST="$TRIPLE" CC="$TRIPLE-gcc --sysroot=$SYSROOT" AR="$TRIPLE-ar" RANLIB="$TRIPLE-ranlib" \
+  CFLAGS="$TARGET_CFLAGS" ./configure --prefix=/usr --libdir=/usr/lib64
+make -j"$JOBS"
+make install DESTDIR=/out
+rm -rf /out/usr/share/man
+'''
+[[node.package]]
+name = "zlib"
+channel = "target"
+include = ["usr"]
+license = "Zlib"
+description = "zlib compression library"

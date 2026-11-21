@@ -1,0 +1,8 @@
+/seed/
+/sources/
+/work/
+/repo/
+/logs/
+/gate/
+/keys/*.secret
+*.log
