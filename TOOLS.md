@@ -65,3 +65,16 @@ GitLab paths are under `smech-labs/smech-labs-private/ssincl/`.
 2. **Internal crate folders in `ur-project` keep their upstream names.** The fork is a soft fork rebased on Ur's `main` (plan D5). Renaming about 80 crate folders would turn every rebase into conflicts. This registry is the mapping.
 3. **Format and protocol identifiers stay stable.** These include `boot0-built-by-v1`, the `boot0:` prefix in `built-by`, and the `.spkg` signature domains. Build records and caches are keyed on them, so changing them would silently invalidate every build.
 4. **New names go through a quick check before use:** slang/slur search, native-speaker read-aloud, trademark search, package-name availability.
+
+## Credits: who the original work belongs to
+
+| Tools | Original owners |
+|---|---|
+| SmechDispatch, SmechAutobuild, SmechPkgCore, SmechCompose, SmechRepo, SmechCurate, SmechBoot, SmechTrust, SmechFirstboot, SmechGuard | **The Ur Project** by **Auke Kok (sofar)** and contributors, GPL-3.0-or-later |
+| SmechOristall, SmechFactory, and the reference forks (autospec, mixer-tools, clr-bundles, common) | **Clear Linux OS**, copyright **Intel Corporation**, and the Clear Linux team and contributors |
+| SmechToolchain drives crosstool-NG | **crosstool-NG**: created by Yann E. MORIN, maintained by the crosstool-NG project (Chris Packham signs releases), GPL-2.0 |
+| SmechStage0 runs on | **bubblewrap**, the **Alpine Linux** seed, crosstool-NG, and the Rust crates in each `DEPENDENCY-LICENSES.md` |
+| spk, `.spkg`, spkg, spk-compile.py, SmechToolchain and SmechStage0 code | **Smech Labs** |
+
+Renaming a fork never removes upstream copyright or license notices; each
+fork's `SMECH.md` repeats its credits.
