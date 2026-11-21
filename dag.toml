@@ -25,11 +25,6 @@ vendor = "ssincl"
 arch_level = "x86-64-v2"
 pkgversion = "SSINCL stage0"
 static_toolchain = true
-# crosstool-NG 1.29.0 + zstd 1.5.7: ct-ng installs zstd with PREFIX=, but
-# zstd's lib/Makefile derives libdir from the unset EXEC_PREFIX, so the host
-# libzstd.a/.pc never reach ct-ng's host complibs dir and host binutils
-# fails ("pkgconfig/libzstd.pc is not found"). zstd off; LTO uses zlib.
-extra = ["CT_COMP_LIBS_ZSTD=n", "CT_CC_GCC_LTO_ZSTD=n"]
 
 [[source]]
 name = "zlib"
