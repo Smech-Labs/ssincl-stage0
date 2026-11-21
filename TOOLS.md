@@ -13,7 +13,12 @@ and where it lives. Names follow Smech Labs branding (SmechOS, SmechGit, ...).
 
 ## Registry
 
-GitLab paths are under `smech-labs/smech-labs-private/ssincl/`.
+GitLab: every tool in use lives in the **New Smech Tools Group**
+(`smech-labs/smech-labs-private/ssincl/new-smech-tools-group/`). The
+reference-only forks (autospec, mixer-tools, clr-bundles, common) and this
+`stage0` config repo stay directly in `smech-labs/smech-labs-private/ssincl/`.
+(Move pending: GitLab blocked the account on 2026-11-21 before the group
+could be created.)
 
 ### Burisuxil: from The Ur Project
 
