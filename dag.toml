@@ -53,6 +53,7 @@ channel = "target"
 include = ["bin", "sbin", "lib", "lib64", "usr"]
 license = "MIT"
 description = "SSINCL usr-merged root layout"
+texts_base = ["LICENSE"]
 
 # --- cross toolchain via crosstool-NG ----------------------------------------
 [[node]]
@@ -67,6 +68,8 @@ include = ["usr/include/asm", "usr/include/asm-generic", "usr/include/drm", "usr
            "usr/include/mtd", "usr/include/rdma", "usr/include/scsi", "usr/include/sound", "usr/include/video", "usr/include/xen"]
 license = "GPL-2.0-only WITH Linux-syscall-note"
 description = "Linux kernel UAPI headers"
+texts = [".build/src/linux-7.1/COPYING", ".build/src/linux-7.1/LICENSES/preferred/GPL-2.0",
+         ".build/src/linux-7.1/LICENSES/exceptions/Linux-syscall-note"]
 [[node.package]]
 name = "gcc-libs"
 channel = "target"
@@ -75,6 +78,7 @@ include = ["usr/lib64/libgcc_s*", "usr/lib64/libstdc++*", "usr/lib64/libsupc++*"
            "usr/lib64/libtsan*", "usr/lib64/libubsan*", "usr/lib64/libhwasan*", "usr/lib64/libsanitizer*", "usr/share/gcc-*"]
 license = "GPL-3.0-or-later WITH GCC-exception-3.1"
 description = "GCC target runtime libraries"
+texts = [".build/src/gcc-16.2.0/COPYING3", ".build/src/gcc-16.2.0/COPYING3.LIB", ".build/src/gcc-16.2.0/COPYING.RUNTIME"]
 [[node.package]]
 name = "glibc"
 version = "2.44"
@@ -82,12 +86,19 @@ channel = "target"
 include = ["usr"]
 license = "LGPL-2.1-or-later AND GPL-2.0-or-later"
 description = "GNU C library"
+texts = [".build/src/glibc-2.44/COPYING*", ".build/src/glibc-2.44/LICENSES"]
 [[node.package]]
 name = "ssincl-cross"
 channel = "native"
 include = ["opt/ssincl-cross"]
-license = "GPL-3.0-or-later AND GPL-2.0-or-later AND LGPL-3.0-or-later"
+# binutils + GCC, with GMP, MPFR, MPC, ISL, zlib, zstd, gettext, libiconv and
+# ncurses linked in statically: their texts ship too.
+license = "GPL-3.0-or-later AND GPL-2.0-or-later AND LGPL-3.0-or-later AND LGPL-2.1-or-later AND MIT AND Zlib AND (BSD-3-Clause OR GPL-2.0-only) AND X11-distribute-modifications-variant"
 description = "Static x86_64-ssincl-linux-gnu cross toolchain (binutils, GCC)"
+texts = [".build/src/binutils-2.47/COPYING*", ".build/src/gcc-16.2.0/COPYING*", ".build/src/gmp-6.3.0/COPYING*",
+         ".build/src/mpfr-4.2.2/COPYING*", ".build/src/mpc-1.3.1/COPYING.LESSER", ".build/src/isl-0.27/LICENSE",
+         ".build/src/zlib-1.3.1/LICENSE", ".build/src/zstd-1.5.7/LICENSE", ".build/src/zstd-1.5.7/COPYING",
+         ".build/src/gettext-0.26/COPYING", ".build/src/libiconv-1.18/COPYING.LIB", ".build/src/ncurses-6.5/COPYING"]
 
 # --- first userland package, cross-compiled ---------------------------------
 [[node]]
@@ -110,3 +121,4 @@ channel = "target"
 include = ["usr"]
 license = "Zlib"
 description = "zlib compression library"
+texts = ["zlib-1.4/LICENSE"]
