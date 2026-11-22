@@ -38,7 +38,8 @@ rm -rf "$G"
 
 rm -rf "$ROOT"; mkdir -p "$ROOT"
 tar -xzf "$FILE" -C "$ROOT"
-cp /etc/resolv.conf "$ROOT/etc/resolv.conf"
+# Resolvers for apk only (never the host's file); emptied again below.
+printf 'nameserver 2606:4700:4700::1111\nnameserver 1.1.1.1\nnameserver 9.9.9.9\n' > "$ROOT/etc/resolv.conf"
 # Tools crosstool-NG and the stage0 builds need (GNU userland, not busybox).
 bwrap --bind "$ROOT" / --dev /dev --proc /proc --tmpfs /tmp \
   /sbin/apk add --no-cache --quiet \
