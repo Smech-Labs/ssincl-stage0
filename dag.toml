@@ -15,7 +15,17 @@ host = "x86_64-alpine-linux-musl"
 cross_prefix = "/opt/ssincl-cross"
 sysroot = "/sysroot"
 jobs = 8
-target_cflags = "-O2 -pipe -march=x86-64-v2 -mtune=generic -ffile-prefix-map=/build=/usr/src/debug"
+# Flag profile (plan §9.6, Clear Linux-style; recorded in built-by):
+# - baseline x86-64-v2, tuned generic; hot libraries also get x86-64-v3
+#   (AVX2) and x86-64-v4 (AVX-512) builds in /usr/lib64/glibc-hwcaps/<level>/,
+#   which glibc's loader picks automatically;
+# - speed: -fno-semantic-interposition, LTO (fat objects, so plain ar works);
+# - hardening: stack protector strong, stack-clash, CET, FORTIFY 3,
+#   full RELRO with BIND_NOW; the compiler also defaults to PIE + SSP + CET
+#   ([ctng] extra below), and glibc is built hardened the same way.
+target_cflags = "-O2 -pipe -march=x86-64-v2 -mtune=generic -fno-semantic-interposition -flto=auto -ffat-lto-objects -fstack-protector-strong -fstack-clash-protection -fcf-protection=full -D_FORTIFY_SOURCE=3 -ffile-prefix-map=/build=/usr/src/debug"
+target_ldflags = "-Wl,-O1 -Wl,--as-needed -Wl,--sort-common -Wl,--hash-style=gnu -Wl,-z,relro -Wl,-z,now -flto=auto"
+hwcaps = ["x86-64-v3", "x86-64-v4"]
 # psABI interpreter path; resolves through the lib64 -> usr/lib64 link.
 interp_allow = ["/lib64/ld-linux-x86-64.so.2"]
 
@@ -29,6 +39,13 @@ pkgversion = "SSINCL stage0"
 # Clear-style performance. The cross tools link dynamically against the
 # seed's musl; ct-ng still links GMP/MPFR/MPC/libstdc++ into them statically.
 static_toolchain = false
+# Hardened glibc and a compiler that defaults to PIE, SSP and CET.
+extra = [
+  'CT_GLIBC_SSP_STRONG=y',
+  'CT_GLIBC_EXTRA_CONFIG_ARRAY="--enable-bind-now --enable-cet --enable-fortify-source=3"',
+  'CT_CC_GCC_ENABLE_DEFAULT_PIE=y',
+  'CT_CC_GCC_EXTRA_CONFIG_ARRAY="--enable-default-ssp --enable-cet"',
+]
 
 [[source]]
 name = "zlib"
@@ -110,10 +127,21 @@ script = '''
 tar -xf "$SRC/zlib-$VERSION.tar.xz"
 cd "zlib-$VERSION"
 CHOST="$TRIPLE" CC="$TRIPLE-gcc --sysroot=$SYSROOT" AR="$TRIPLE-ar" RANLIB="$TRIPLE-ranlib" \
-  CFLAGS="$TARGET_CFLAGS" ./configure --prefix=/usr --libdir=/usr/lib64
+  CFLAGS="$TARGET_CFLAGS" LDFLAGS="$TARGET_LDFLAGS" ./configure --prefix=/usr --libdir=/usr/lib64
 make -j"$JOBS"
 make install DESTDIR=/out
 rm -rf /out/usr/share/man
+# glibc-hwcaps: the shared library again for each higher x86-64 level
+for lvl in $HWCAPS; do
+  mkdir -p "/build/hw-$lvl" && cd "/build/hw-$lvl"
+  tar -xf "$SRC/zlib-$VERSION.tar.xz" --strip-components=1
+  CHOST="$TRIPLE" CC="$TRIPLE-gcc --sysroot=$SYSROOT" AR="$TRIPLE-ar" RANLIB="$TRIPLE-ranlib" \
+    CFLAGS="${TARGET_CFLAGS/-march=x86-64-v2/-march=$lvl}" LDFLAGS="$TARGET_LDFLAGS" \
+    ./configure --prefix=/usr --libdir=/usr/lib64 --shared
+  make -j"$JOBS" shared
+  install -Dm755 "libz.so.$VERSION" "/out/usr/lib64/glibc-hwcaps/$lvl/libz.so.$VERSION"
+  ln -sf "libz.so.$VERSION" "/out/usr/lib64/glibc-hwcaps/$lvl/libz.so.1"
+done
 '''
 [[node.package]]
 name = "zlib"
