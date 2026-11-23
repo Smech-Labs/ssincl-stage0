@@ -42,7 +42,10 @@ static_toolchain = false
 # Hardened glibc and a compiler that defaults to PIE, SSP and CET.
 extra = [
   'CT_GLIBC_SSP_STRONG=y',
-  'CT_GLIBC_EXTRA_CONFIG_ARRAY="--enable-bind-now --enable-cet --enable-fortify-source=3"',
+  # glibc probes the FORTIFY level by linking a test program, which cannot
+  # work before libc exists (cross bootstrap); GCC 16 has
+  # __builtin_dynamic_object_size, so preseed the probe's answer.
+  'CT_GLIBC_EXTRA_CONFIG_ARRAY="--enable-bind-now --enable-cet --enable-fortify-source=3 libc_cv_supported_fortify_source=3 libc_cv_test_supported_fortify_source=3"',
   'CT_CC_GCC_ENABLE_DEFAULT_PIE=y',
   'CT_CC_GCC_EXTRA_CONFIG_ARRAY="--enable-default-ssp --enable-cet"',
 ]
