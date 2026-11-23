@@ -134,6 +134,10 @@ CHOST="$TRIPLE" CC="$TRIPLE-gcc --sysroot=$SYSROOT" AR="$TRIPLE-ar" RANLIB="$TRI
 make -j"$JOBS"
 make install DESTDIR=/out
 rm -rf /out/usr/share/man
+# Fat LTO objects keep GCC bytecode, which records the unmapped source path
+# (/build/...); drop it from the static archive like Fedora's brp-strip-lto.
+# The regular machine code stays, so libz.a still links without LTO.
+"$TRIPLE-strip" -p -R '.gnu.lto_*' -R '.gnu.debuglto_*' -N __gnu_lto_v1 /out/usr/lib64/libz.a
 # glibc-hwcaps: the shared library again for each higher x86-64 level
 for lvl in $HWCAPS; do
   mkdir -p "/build/hw-$lvl" && cd "/build/hw-$lvl"
