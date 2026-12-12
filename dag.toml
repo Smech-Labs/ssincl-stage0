@@ -68,6 +68,25 @@ name = "bzip2"
 url = "https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz"
 userland = true
 
+[[source]]
+name = "ncurses"
+url = "https://ftp.gnu.org/gnu/ncurses/ncurses-6.5.tar.gz"
+
+[[source]]
+name = "readline"
+url = "https://ftp.gnu.org/gnu/readline/readline-8.3.tar.gz"
+userland = true
+
+[[source]]
+name = "bash"
+url = "https://ftp.gnu.org/gnu/bash/bash-5.3.tar.gz"
+userland = true
+
+[[source]]
+name = "coreutils"
+url = "https://ftp.gnu.org/gnu/coreutils/coreutils-9.12.tar.xz"
+userland = true
+
 # --- usr-merged root layout -------------------------------------------------
 [[node]]
 name = "filesystem"
@@ -258,3 +277,134 @@ include = ["usr"]
 license = "bzip2-1.0.6"
 description = "bzip2 compressor and libbz2"
 texts = ["bzip2-1.0.8/LICENSE"]
+
+# --- ncurses: needs a native tic to build the terminfo database -------------
+# As in LFS: build `tic` for the build machine first (the Alpine seed's own
+# compiler, inside the sandbox), then cross-build the libraries and point the
+# install at that tic. Upstream: Thomas E. Dickey / the ncurses maintainers.
+[[node]]
+name = "ncurses"
+version = "6.5"
+sources = ["ncurses"]
+deps = ["filesystem", "toolchain"]
+script = '''
+tar -xf "$SRC/ncurses-$VERSION.tar.gz"
+mkdir -p /build/tic && cd /build/tic
+"/build/ncurses-$VERSION/configure" --prefix=/build/tic-inst --without-shared --without-debug --without-ada --without-cxx-binding CC=gcc CFLAGS=-O2
+make -C include
+make -C progs tic
+mkdir -p /build/cross && cd /build/cross
+"/build/ncurses-$VERSION/configure" --host="$TRIPLE" --build="$("/build/ncurses-$VERSION/config.guess")" \
+  --prefix=/usr --libdir=/usr/lib64 --with-shared --without-normal --without-debug --without-ada --without-cxx-binding \
+  --enable-widec --enable-pc-files --with-pkg-config-libdir=/usr/lib64/pkgconfig --with-termlib --disable-stripping \
+  --with-manpage-format=normal \
+  CC="$TRIPLE-gcc --sysroot=$SYSROOT" AR="$TRIPLE-ar" RANLIB="$TRIPLE-ranlib" \
+  CFLAGS="$TARGET_CFLAGS" LDFLAGS="$TARGET_LDFLAGS"
+make -j"$JOBS"
+make DESTDIR=/out TIC_PATH=/build/tic/progs/tic install
+# non-wide names for programs that still link -lncurses
+for l in ncurses form panel menu tinfo; do
+  ln -sf "lib${l}w.so" "/out/usr/lib64/lib${l}.so"
+done
+rm -rf /out/usr/share/man /out/usr/share/doc
+'''
+[[node.package]]
+name = "ncurses"
+channel = "target"
+include = ["usr"]
+license = "X11-distribute-modifications-variant"
+description = "ncurses terminal library and terminfo database"
+texts = ["ncurses-6.5/COPYING"]
+
+# --- readline -----------------------------------------------------------------
+# Upstream: GNU Project (Chet Ramey).
+[[node]]
+name = "readline"
+version = "8.3"
+sources = ["readline"]
+deps = ["filesystem", "toolchain", "ncurses"]
+script = '''
+tar -xf "$SRC/readline-$VERSION.tar.gz"
+cd "readline-$VERSION"
+./configure --host="$TRIPLE" --build="$(support/config.guess)" --prefix=/usr --libdir=/usr/lib64 \
+  --disable-static --with-curses bash_cv_wcwidth_broken=no \
+  CC="$TRIPLE-gcc --sysroot=$SYSROOT" AR="$TRIPLE-ar" RANLIB="$TRIPLE-ranlib" \
+  CFLAGS="$TARGET_CFLAGS" LDFLAGS="$TARGET_LDFLAGS"
+make -j"$JOBS" SHLIB_LIBS=-lncursesw
+make DESTDIR=/out install
+rm -rf /out/usr/share/man /out/usr/share/doc /out/usr/share/info
+'''
+[[node.package]]
+name = "readline"
+channel = "target"
+include = ["usr"]
+license = "GPL-3.0-or-later"
+description = "GNU readline line-editing library"
+texts = ["readline-8.3/COPYING"]
+
+# --- bash ---------------------------------------------------------------------
+# configure puts -L/usr/lib on the link line; in the sandbox that is the Alpine seed's /usr/lib, so
+# earlier links picked up musl libraries ("DSO missing from command line", then libc.musl in
+# DT_NEEDED, which the gate's 2-needed check caught).
+# Upstream: GNU Project (Chet Ramey). Uses the installed readline; the cache
+# variables answer the configure checks that cannot run in a cross build.
+[[node]]
+name = "bash"
+version = "5.3"
+sources = ["bash"]
+deps = ["filesystem", "toolchain", "ncurses", "readline"]
+script = '''
+tar -xf "$SRC/bash-$VERSION.tar.gz"
+cd "bash-$VERSION"
+./configure --host="$TRIPLE" --build="$(support/config.guess)" --prefix=/usr --libdir=/usr/lib64 \
+  --without-bash-malloc --with-installed-readline --disable-nls \
+  bash_cv_getcwd_malloc=yes bash_cv_job_control_missing=present bash_cv_sys_named_pipes=present \
+  bash_cv_func_sigsetjmp=present bash_cv_printf_a_format=yes bash_cv_unusable_rtsigs=no \
+  bash_cv_func_ctype_nonascii=no bash_cv_wcontinued_broken=no bash_cv_dup2_broken=no \
+  bash_cv_pgrp_pipe=no bash_cv_sys_siglist=yes bash_cv_under_sys_siglist=yes ac_cv_c_stack_direction=-1 \
+  CC="$TRIPLE-gcc --sysroot=$SYSROOT" AR="$TRIPLE-ar" RANLIB="$TRIPLE-ranlib" \
+  CFLAGS="$TARGET_CFLAGS" LDFLAGS="$TARGET_LDFLAGS"
+# configure adds -L/usr/lib, which in the sandbox is the SEED's /usr/lib (musl libreadline, libtinfo):
+# the link then mixes musl and glibc. Drop it so libraries come from the target sysroot only.
+grep -n -E 'LIBDIR|-L/usr' Makefile | head -20
+sed -E -i "s#^(RL_LIBDIR|HIST_LIBDIR|TILDE_LIBDIR|GLOB_LIBDIR|SH_LIBDIR)([[:space:]]*)=[[:space:]]*/usr/lib[[:space:]]*\$#\1\2= $SYSROOT/usr/lib64#" Makefile
+grep -n -E 'LIBDIR' Makefile | head -20
+make -j"$JOBS"
+make DESTDIR=/out install
+ln -sf bash /out/usr/bin/sh
+rm -rf /out/usr/share/man /out/usr/share/doc /out/usr/share/info /out/usr/share/locale
+'''
+[[node.package]]
+name = "bash"
+channel = "target"
+include = ["usr"]
+license = "GPL-3.0-or-later"
+description = "GNU Bourne-Again shell"
+texts = ["bash-5.3/COPYING"]
+
+# --- coreutils ----------------------------------------------------------------
+# Upstream: GNU Project. FORCE_UNSAFE_CONFIGURE because the sandbox user is root.
+[[node]]
+name = "coreutils"
+version = "9.12"
+sources = ["coreutils"]
+deps = ["filesystem", "toolchain"]
+script = '''
+tar -xf "$SRC/coreutils-$VERSION.tar.xz"
+cd "coreutils-$VERSION"
+FORCE_UNSAFE_CONFIGURE=1 ./configure --host="$TRIPLE" --build="$(build-aux/config.guess)" --prefix=/usr \
+  --enable-install-program=hostname --enable-no-install-program=kill,uptime --disable-nls \
+  gl_cv_macro_MB_CUR_MAX_good=y \
+  CC="$TRIPLE-gcc --sysroot=$SYSROOT" AR="$TRIPLE-ar" RANLIB="$TRIPLE-ranlib" \
+  CFLAGS="$TARGET_CFLAGS" LDFLAGS="$TARGET_LDFLAGS"
+make -j"$JOBS"
+make DESTDIR=/out install
+rm -rf /out/usr/share/man /out/usr/share/doc /out/usr/share/info /out/usr/share/locale
+'''
+[[node.package]]
+name = "coreutils"
+channel = "target"
+include = ["usr"]
+license = "GPL-3.0-or-later"
+description = "GNU core utilities"
+texts = ["coreutils-9.12/COPYING"]
