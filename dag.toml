@@ -58,6 +58,16 @@ url = "https://zlib.net/zlib-1.4.tar.xz"
 name = "zstd"
 url = "https://github.com/facebook/zstd/releases/download/v1.5.7/zstd-1.5.7.tar.gz"
 
+[[source]]
+name = "xz"
+url = "https://github.com/tukaani-project/xz/releases/download/v5.8.5/xz-5.8.5.tar.xz"
+userland = true
+
+[[source]]
+name = "bzip2"
+url = "https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz"
+userland = true
+
 # --- usr-merged root layout -------------------------------------------------
 [[node]]
 name = "filesystem"
@@ -189,3 +199,62 @@ include = ["usr"]
 license = "BSD-3-Clause OR GPL-2.0-only"
 description = "Zstandard compression library"
 texts = ["zstd-1.5.7/LICENSE", "zstd-1.5.7/COPYING"]
+
+# --- xz: cross-compiled with autotools (--host), LTO bytecode stripped ------
+# Upstream: Tukaani Project (Lasse Collin et al.). Source pinned TOFU on
+# first fetch; compare against upstream's signed release before a release.
+[[node]]
+name = "xz"
+version = "5.8.5"
+sources = ["xz"]
+deps = ["filesystem", "toolchain"]
+script = '''
+tar -xf "$SRC/xz-$VERSION.tar.xz"
+cd "xz-$VERSION"
+./configure --host="$TRIPLE" --build="$(./build-aux/config.guess)" --prefix=/usr --libdir=/usr/lib64 \
+  --disable-static --disable-doc --disable-nls \
+  CC="$TRIPLE-gcc --sysroot=$SYSROOT" AR="$TRIPLE-ar" RANLIB="$TRIPLE-ranlib" \
+  CFLAGS="$TARGET_CFLAGS" LDFLAGS="$TARGET_LDFLAGS"
+make -j"$JOBS"
+make install DESTDIR=/out
+rm -rf /out/usr/share/man /out/usr/share/doc
+find /out -name '*.la' -delete
+'''
+[[node.package]]
+name = "xz"
+channel = "target"
+include = ["usr"]
+license = "0BSD AND GPL-2.0-or-later AND LGPL-2.1-or-later"
+description = "XZ Utils: liblzma and xz tools"
+texts = ["xz-5.8.5/COPYING", "xz-5.8.5/COPYING.GPLv2", "xz-5.8.5/COPYING.GPLv3", "xz-5.8.5/COPYING.LGPLv2.1"]
+
+# --- bzip2: plain Makefile + the shared-library makefile ---------------------
+# Upstream: Julian Seward, bzip2 license.
+[[node]]
+name = "bzip2"
+version = "1.0.8"
+sources = ["bzip2"]
+deps = ["filesystem", "toolchain"]
+script = '''
+tar -xf "$SRC/bzip2-$VERSION.tar.gz"
+cd "bzip2-$VERSION"
+CCX="$TRIPLE-gcc --sysroot=$SYSROOT"
+EXTRA="$TARGET_CFLAGS -fPIC -D_FILE_OFFSET_BITS=64"
+make -f Makefile-libbz2_so CC="$CCX" CFLAGS="$EXTRA -Wall -Winline" LDFLAGS="$TARGET_LDFLAGS"
+make bzip2 bzip2recover libbz2.a CC="$CCX" AR="$TRIPLE-ar" RANLIB="$TRIPLE-ranlib" CFLAGS="$EXTRA -Wall -Winline" LDFLAGS="$TARGET_LDFLAGS"
+install -Dm755 bzip2-shared /out/usr/bin/bzip2
+install -Dm755 bzip2recover /out/usr/bin/bzip2recover
+install -Dm755 "libbz2.so.$VERSION" "/out/usr/lib64/libbz2.so.$VERSION"
+ln -s "libbz2.so.$VERSION" /out/usr/lib64/libbz2.so.1.0
+ln -s libbz2.so.1.0 /out/usr/lib64/libbz2.so
+install -Dm644 libbz2.a /out/usr/lib64/libbz2.a
+install -Dm644 bzlib.h /out/usr/include/bzlib.h
+"$TRIPLE-strip" -p -R '.gnu.lto_*' -R '.gnu.debuglto_*' -N __gnu_lto_v1 /out/usr/lib64/libbz2.a
+'''
+[[node.package]]
+name = "bzip2"
+channel = "target"
+include = ["usr"]
+license = "bzip2-1.0.6"
+description = "bzip2 compressor and libbz2"
+texts = ["bzip2-1.0.8/LICENSE"]
