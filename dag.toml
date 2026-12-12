@@ -54,6 +54,10 @@ extra = [
 name = "zlib"
 url = "https://zlib.net/zlib-1.4.tar.xz"
 
+[[source]]
+name = "zstd"
+url = "https://github.com/facebook/zstd/releases/download/v1.5.7/zstd-1.5.7.tar.gz"
+
 # --- usr-merged root layout -------------------------------------------------
 [[node]]
 name = "filesystem"
@@ -157,3 +161,31 @@ include = ["usr"]
 license = "Zlib"
 description = "zlib compression library"
 texts = ["zlib-1.4/LICENSE"]
+
+# --- zstd: second userland package (cross-compiled) -------------------------
+# Source is already GPG-pinned in stage0.lock (crosstool-NG uses it too).
+# Upstream: Facebook/Meta, BSD-3-Clause OR GPL-2.0-only.
+[[node]]
+name = "zstd"
+version = "1.5.7"
+sources = ["zstd"]
+deps = ["filesystem", "toolchain", "zlib"]
+script = '''
+tar -xf "$SRC/zstd-$VERSION.tar.gz"
+cd "zstd-$VERSION"
+# CFLAGS/LDFLAGS go in the environment, not on the make command line: the
+# Makefile appends -shared to LDFLAGS, which a command-line value would override.
+export CFLAGS="$TARGET_CFLAGS" LDFLAGS="$TARGET_LDFLAGS"
+make -C lib -j"$JOBS" CC="$TRIPLE-gcc --sysroot=$SYSROOT" AR="$TRIPLE-ar" RANLIB="$TRIPLE-ranlib" HAVE_PTHREAD=1 \
+  PREFIX=/usr LIBDIR=/usr/lib64 lib-release
+make -C lib install-static install-shared install-includes install-pc DESTDIR=/out PREFIX=/usr LIBDIR=/usr/lib64
+# fat-LTO bytecode records /build paths; drop it from the static archive (see zlib)
+"$TRIPLE-strip" -p -R '.gnu.lto_*' -R '.gnu.debuglto_*' -N __gnu_lto_v1 /out/usr/lib64/libzstd.a
+'''
+[[node.package]]
+name = "zstd"
+channel = "target"
+include = ["usr"]
+license = "BSD-3-Clause OR GPL-2.0-only"
+description = "Zstandard compression library"
+texts = ["zstd-1.5.7/LICENSE", "zstd-1.5.7/COPYING"]

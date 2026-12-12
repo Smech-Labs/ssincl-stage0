@@ -1,4 +1,4 @@
-# stage0.lock: pinned inputs (plan v0.3 §7.1). Written by `boot0 fetch --pin`.
+# stage0.lock: pinned inputs (plan v0.3 §7.1). Written by `smechstage0 fetch --pin`.
 ctng 1.29.0
 file:automake-1.17.tar.xz 8920c1fc411e13b90bf704ef9db6f29d540e76d232cb3b2c9f4dc4cc599bd990
 file:binutils-2.47.tar.xz 154ab23b60070e8f27013c22977f1129425d67d1e8acd6e13010e617811e4cff
@@ -20,3 +20,4 @@ file:zstd-1.5.7.tar.gz eb33e51f49a15e023950cd7825ca74a4a2b43db8354825ac24fc1b7ee
 keyring:ctng b8851ac19d927db3ec513a6fdcc4c3f2b8a50f81fcd3b7db8e153d5c759d5499
 seed 912f7dce2822b9d184051c44675fc44c0f9326b934d3ec6c6bdae9c3cf0b7e33
 source:zlib 4f11c512053d7bab8d9e9b89bde3575add3e4c50a383b42ef6cb837035fc5a7c
+source:zstd eb33e51f49a15e023950cd7825ca74a4a2b43db8354825ac24fc1b7ee09e6fa3
