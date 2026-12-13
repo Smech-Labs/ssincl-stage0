@@ -50,6 +50,26 @@ extra = [
   'CT_CC_GCC_EXTRA_CONFIG_ARRAY="--enable-default-ssp --enable-cet"',
 ]
 
+# Deliberate, reviewed exceptions to the gate's "no shipped file may be a byte-for-byte copy of a file of
+# the build host (the Alpine seed)" check. Each is data that EVERY correct build of the same pinned
+# upstream produces identically, so identical bytes prove nothing about a copy. Keep it narrow: a new
+# entry needs the same reason.
+[gate]
+host_identical_ok = [
+  # Linux kernel UAPI headers: `make headers_install` of the pinned kernel; Alpine ships the same release's.
+  "usr/include/linux/*", "usr/include/asm/*", "usr/include/asm-generic/*", "usr/include/drm/*",
+  "usr/include/sound/*", "usr/include/rdma/*", "usr/include/scsi/*", "usr/include/misc/*",
+  "usr/include/mtd/*", "usr/include/xen/*", "usr/include/video/*", "usr/include/fwctl/*",
+  "usr/include/cxl/*", "usr/include/regulator/*",
+  # glibc's sys/ wrappers of two UAPI headers, and its syscall.h
+  "usr/include/sys/soundcard.h", "usr/include/sys/vt.h", "usr/include/syscall.h",
+  # ncurses 6.5 headers generated from the tarball's own sources; the terminfo database tic compiles from it
+  "usr/include/eti.h", "usr/include/form.h", "usr/include/menu.h", "usr/include/ncurses_dll.h", "usr/include/panel.h",
+  "usr/share/terminfo/*",
+  # a one-line GNU ld script and a gcc spec file: any GCC writes these exact bytes
+  "usr/lib64/libgcc_s.so", "usr/lib64/libitm.spec",
+]
+
 [[source]]
 name = "zlib"
 url = "https://zlib.net/zlib-1.4.tar.xz"
@@ -287,6 +307,9 @@ name = "ncurses"
 version = "6.5"
 sources = ["ncurses"]
 deps = ["filesystem", "toolchain"]
+# `tic` is a build helper that runs on the build machine: it is compiled with the seed's gcc, which the
+# build guard only allows for a node that says so. Nothing it builds is shipped.
+native_tools = true
 script = '''
 tar -xf "$SRC/ncurses-$VERSION.tar.gz"
 mkdir -p /build/tic && cd /build/tic
@@ -295,7 +318,7 @@ make -C include
 make -C progs tic
 mkdir -p /build/cross && cd /build/cross
 "/build/ncurses-$VERSION/configure" --host="$TRIPLE" --build="$("/build/ncurses-$VERSION/config.guess")" \
-  --prefix=/usr --libdir=/usr/lib64 --with-shared --without-normal --without-debug --without-ada --without-cxx-binding \
+  --prefix=/usr --libdir=/usr/lib64 --with-shared --without-normal --without-debug --without-ada --without-cxx --without-cxx-binding \
   --enable-widec --enable-pc-files --with-pkg-config-libdir=/usr/lib64/pkgconfig --with-termlib --disable-stripping \
   --with-manpage-format=normal \
   CC="$TRIPLE-gcc --sysroot=$SYSROOT" AR="$TRIPLE-ar" RANLIB="$TRIPLE-ranlib" \
@@ -307,6 +330,8 @@ for l in ncurses form panel menu tinfo; do
   ln -sf "lib${l}w.so" "/out/usr/lib64/lib${l}.so"
 done
 rm -rf /out/usr/share/man /out/usr/share/doc
+# curses.h records the build tree in a generated comment; the gate rejects build paths in shipped text.
+sed -i -E 's#/build/ncurses-[0-9.]+/#./#g' /out/usr/include/curses.h
 '''
 [[node.package]]
 name = "ncurses"
@@ -353,6 +378,9 @@ name = "bash"
 version = "5.3"
 sources = ["bash"]
 deps = ["filesystem", "toolchain", "ncurses", "readline"]
+# bash's own build compiles helper programs (mkbuiltins, mksignames, ...) that run on the build machine,
+# with the seed's gcc. They are not shipped; the cross-built shell itself is still checked.
+native_tools = true
 script = '''
 tar -xf "$SRC/bash-$VERSION.tar.gz"
 cd "bash-$VERSION"
@@ -373,6 +401,10 @@ make -j"$JOBS"
 make DESTDIR=/out install
 ln -sf bash /out/usr/bin/sh
 rm -rf /out/usr/share/man /out/usr/share/doc /out/usr/share/info /out/usr/share/locale
+# bashbug, bash.pc and the loadable-builtin Makefile.inc record how bash was built here: the sysroot flag
+# and the build directory. Neither exists on a target system, and the gate rejects them in shipped text.
+sed -i 's# --sysroot=/sysroot##' /out/usr/bin/bashbug /out/usr/lib64/pkgconfig/bash.pc /out/usr/lib64/bash/Makefile.inc
+sed -i -E 's#^BUILD_DIR = .*#BUILD_DIR = .#' /out/usr/lib64/bash/Makefile.inc
 '''
 [[node.package]]
 name = "bash"
