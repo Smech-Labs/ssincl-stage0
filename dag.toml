@@ -133,6 +133,11 @@ texts_base = ["LICENSE"]
 name = "toolchain"
 version = "16.2.0"
 ctng = true
+script = """
+# ct-ng does not ship the libstdc++ Python printers in the target sysroot.
+# Do not install their orphaned GDB auto-loader into the target runtime.
+rm -f /out/usr/lib64/libstdc++.so.*-gdb.py
+"""
 [[node.package]]
 name = "linux-api-headers"
 version = "7.1"
@@ -227,7 +232,9 @@ cd "zstd-$VERSION"
 export CFLAGS="$TARGET_CFLAGS" LDFLAGS="$TARGET_LDFLAGS"
 make -C lib -j"$JOBS" CC="$TRIPLE-gcc --sysroot=$SYSROOT" AR="$TRIPLE-ar" RANLIB="$TRIPLE-ranlib" HAVE_PTHREAD=1 \
   PREFIX=/usr LIBDIR=/usr/lib64 lib-release
-make -C lib install-static install-shared install-includes install-pc DESTDIR=/out PREFIX=/usr LIBDIR=/usr/lib64
+# Install can run compiler probes and rebuild prerequisites; use the same tools and options.
+make -C lib CC="$TRIPLE-gcc --sysroot=$SYSROOT" AR="$TRIPLE-ar" RANLIB="$TRIPLE-ranlib" HAVE_PTHREAD=1 \
+  install-static install-shared install-includes install-pc DESTDIR=/out PREFIX=/usr LIBDIR=/usr/lib64
 # fat-LTO bytecode records /build paths; drop it from the static archive (see zlib)
 "$TRIPLE-strip" -p -R '.gnu.lto_*' -R '.gnu.debuglto_*' -N __gnu_lto_v1 /out/usr/lib64/libzstd.a
 '''
@@ -239,6 +246,8 @@ license = "BSD-3-Clause OR GPL-2.0-only"
 description = "Zstandard compression library"
 texts = ["zstd-1.5.7/LICENSE", "zstd-1.5.7/COPYING"]
 
+# Autoconf recipes use the DAG build tuple: config.guess on Alpine can invoke
+# the seed compiler to identify libc, which is not a target compilation.
 # --- xz: cross-compiled with autotools (--host), LTO bytecode stripped ------
 # Upstream: Tukaani Project (Lasse Collin et al.). Source pinned TOFU on
 # first fetch; compare against upstream's signed release before a release.
@@ -250,7 +259,7 @@ deps = ["filesystem", "toolchain"]
 script = '''
 tar -xf "$SRC/xz-$VERSION.tar.xz"
 cd "xz-$VERSION"
-./configure --host="$TRIPLE" --build="$(./build-aux/config.guess)" --prefix=/usr --libdir=/usr/lib64 \
+./configure --host="$TRIPLE" --build="$HOST" --prefix=/usr --libdir=/usr/lib64 \
   --disable-static --disable-doc --disable-nls \
   CC="$TRIPLE-gcc --sysroot=$SYSROOT" AR="$TRIPLE-ar" RANLIB="$TRIPLE-ranlib" \
   CFLAGS="$TARGET_CFLAGS" LDFLAGS="$TARGET_LDFLAGS"
@@ -317,7 +326,7 @@ mkdir -p /build/tic && cd /build/tic
 make -C include
 make -C progs tic
 mkdir -p /build/cross && cd /build/cross
-"/build/ncurses-$VERSION/configure" --host="$TRIPLE" --build="$("/build/ncurses-$VERSION/config.guess")" \
+"/build/ncurses-$VERSION/configure" --host="$TRIPLE" --build="$HOST" \
   --prefix=/usr --libdir=/usr/lib64 --with-shared --without-normal --without-debug --without-ada --without-cxx --without-cxx-binding \
   --enable-widec --enable-pc-files --with-pkg-config-libdir=/usr/lib64/pkgconfig --with-termlib --disable-stripping \
   --with-manpage-format=normal \
@@ -351,7 +360,7 @@ deps = ["filesystem", "toolchain", "ncurses"]
 script = '''
 tar -xf "$SRC/readline-$VERSION.tar.gz"
 cd "readline-$VERSION"
-./configure --host="$TRIPLE" --build="$(support/config.guess)" --prefix=/usr --libdir=/usr/lib64 \
+./configure --host="$TRIPLE" --build="$HOST" --prefix=/usr --libdir=/usr/lib64 \
   --disable-static --with-curses bash_cv_wcwidth_broken=no \
   CC="$TRIPLE-gcc --sysroot=$SYSROOT" AR="$TRIPLE-ar" RANLIB="$TRIPLE-ranlib" \
   CFLAGS="$TARGET_CFLAGS" LDFLAGS="$TARGET_LDFLAGS"
@@ -384,7 +393,7 @@ native_tools = true
 script = '''
 tar -xf "$SRC/bash-$VERSION.tar.gz"
 cd "bash-$VERSION"
-./configure --host="$TRIPLE" --build="$(support/config.guess)" --prefix=/usr --libdir=/usr/lib64 \
+./configure --host="$TRIPLE" --build="$HOST" --prefix=/usr --libdir=/usr/lib64 \
   --without-bash-malloc --with-installed-readline --disable-nls \
   bash_cv_getcwd_malloc=yes bash_cv_job_control_missing=present bash_cv_sys_named_pipes=present \
   bash_cv_func_sigsetjmp=present bash_cv_printf_a_format=yes bash_cv_unusable_rtsigs=no \
@@ -424,7 +433,7 @@ deps = ["filesystem", "toolchain"]
 script = '''
 tar -xf "$SRC/coreutils-$VERSION.tar.xz"
 cd "coreutils-$VERSION"
-FORCE_UNSAFE_CONFIGURE=1 ./configure --host="$TRIPLE" --build="$(build-aux/config.guess)" --prefix=/usr \
+FORCE_UNSAFE_CONFIGURE=1 ./configure --host="$TRIPLE" --build="$HOST" --prefix=/usr \
   --enable-install-program=hostname --enable-no-install-program=kill,uptime --disable-nls \
   gl_cv_macro_MB_CUR_MAX_good=y \
   CC="$TRIPLE-gcc --sysroot=$SYSROOT" AR="$TRIPLE-ar" RANLIB="$TRIPLE-ranlib" \
