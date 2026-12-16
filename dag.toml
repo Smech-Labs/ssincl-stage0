@@ -263,11 +263,14 @@ cd "xz-$VERSION"
   --disable-static --disable-doc --disable-nls \
   CC="$TRIPLE-gcc --sysroot=$SYSROOT" AR="$TRIPLE-ar" RANLIB="$TRIPLE-ranlib" \
   CFLAGS="$TARGET_CFLAGS" LDFLAGS="$TARGET_LDFLAGS"
-# Libtool otherwise embeds the target libdir as an absolute RPATH while
-# linking against the freshly built liblzma. /usr/lib64 is a default loader
-# path on the target and a seed path inside the build sandbox.
+# /usr/lib64 is a default loader path on the target. Disable both Libtool
+# mechanisms for embedding it: explicit flags and the LD_RUN_PATH fallback,
+# which otherwise stores /usr/lib64: (including an empty component).
 grep -q '^hardcode_libdir_flag_spec=.' libtool
-sed -i 's/^hardcode_libdir_flag_spec=.*/hardcode_libdir_flag_spec=""/' libtool
+grep -q '^runpath_var=LD_RUN_PATH$' libtool
+sed -i -e 's/^hardcode_libdir_flag_spec=.*/hardcode_libdir_flag_spec=""/' \
+       -e 's/^runpath_var=LD_RUN_PATH$/runpath_var=/' libtool
+unset LD_RUN_PATH
 make -j"$JOBS"
 make install DESTDIR=/out
 rm -rf /out/usr/share/man /out/usr/share/doc
